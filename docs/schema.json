@@ -11822,6 +11822,9 @@
                 "reno"
               ]
             },
+            "connection_rotation_interval": {
+              "$ref": "#/$defs/Duration"
+            },
             "quic_session_receive_window": {
               "anyOf": [
                 {

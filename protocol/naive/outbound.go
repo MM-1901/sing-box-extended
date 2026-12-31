@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/sagernet/cronet-go"
 	_ "github.com/sagernet/cronet-go/all"
@@ -185,25 +186,36 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	default:
 		return nil, E.New("unknown quic congestion control: ", options.QUICCongestionControl)
 	}
+	var streamReceiveWindow, connectionReceiveWindow uint64
+	if options.QUIC {
+		streamReceiveWindow = options.ReceiveWindow.Value()
+		connectionReceiveWindow = options.QUICSessionReceiveWindow.Value()
+	} else {
+		connectionReceiveWindow = options.ReceiveWindow.Value()
+		if connectionReceiveWindow > 0 {
+			streamReceiveWindow = connectionReceiveWindow / 2
+		}
+	}
 	client, err := cronet.NewNaiveClient(cronet.NaiveClientOptions{
-		Context:                  ctx,
-		Logger:                   logger,
-		ServerAddress:            serverAddress,
-		ServerName:               serverName,
-		Username:                 options.Username,
-		Password:                 options.Password,
-		InsecureConcurrency:      options.InsecureConcurrency,
-		ExtraHeaders:             extraHeaders,
-		ReceiveWindow:            options.ReceiveWindow.Value(),
-		TrustedRootCertificates:  trustedRootCertificates,
-		Dialer:                   outboundDialer,
-		DNSResolver:              dnsResolver,
-		ECHEnabled:               echEnabled,
-		ECHConfigList:            echConfigList,
-		ECHQueryServerName:       echQueryServerName,
-		QUIC:                     options.QUIC,
-		QUICCongestionControl:    quicCongestionControl,
-		QUICSessionReceiveWindow: options.QUICSessionReceiveWindow.Value(),
+		Context:                    ctx,
+		Logger:                     logger,
+		ServerAddress:              serverAddress,
+		ServerName:                 serverName,
+		Username:                   options.Username,
+		Password:                   options.Password,
+		InsecureConcurrency:        options.InsecureConcurrency,
+		ExtraHeaders:               extraHeaders,
+		StreamReceiveWindow:        streamReceiveWindow,
+		ConnectionReceiveWindow:    connectionReceiveWindow,
+		ConnectionRotationInterval: time.Duration(options.ConnectionRotationInterval),
+		TrustedRootCertificates:    trustedRootCertificates,
+		Dialer:                     outboundDialer,
+		DNSResolver:                dnsResolver,
+		ECHEnabled:                 echEnabled,
+		ECHConfigList:              echConfigList,
+		ECHQueryServerName:         echQueryServerName,
+		QUIC:                       options.QUIC,
+		QUICCongestionControl:      quicCongestionControl,
 	})
 	if err != nil {
 		return nil, err
